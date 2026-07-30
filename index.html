@@ -1,0 +1,590 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover">
+<meta name="theme-color" content="#1a3a8a">
+<!-- Soporte PWA en iOS (iPhone/iPad) -->
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Ficha Anest.">
+<link rel="apple-touch-icon" href='data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22180%22 height=%22180%22%3E%3Crect width=%22180%22 height=%22180%22 fill=%22%231a3a8a%22/%3E%3Ctext x=%2290%22 y=%22118%22 font-size=%2286%22 fill=%22white%22 text-anchor=%22middle%22 font-family=%22Arial%22%3EFA%3C/text%3E%3C/svg%3E'>
+<title>Ficha de Anestesia</title>
+<link rel="manifest" href='data:application/manifest+json,{"name":"Ficha de Anestesia","short_name":"Ficha Anest.","start_url":".","display":"standalone","background_color":"#ffffff","theme_color":"#1a3a8a","icons":[{"src":"data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22192%22 height=%22192%22%3E%3Crect width=%22192%22 height=%22192%22 fill=%22%231a3a8a%22/%3E%3Ctext x=%2296%22 y=%22120%22 font-size=%2290%22 fill=%22white%22 text-anchor=%22middle%22 font-family=%22Arial%22%3EFA%3C/text%3E%3C/svg%3E","sizes":"192x192","type":"image/svg+xml"}]}'>
+<style>
+  :root{
+    --ink:#1a3a8a;        /* color azul del formulario pre-impreso */
+    --line:#1a3a8a;
+    --data:#0a0a0a;       /* color de los datos cargados por el usuario */
+    --cell:20px;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  html,body{margin:0;padding:0;background:#5b6472;font-family:Arial,Helvetica,sans-serif;color:var(--ink);}
+
+  /* ---------- Barra de herramientas (no se imprime) ---------- */
+  #toolbar{
+    position:sticky;top:0;z-index:50;background:#12203f;color:#fff;
+    display:flex;flex-wrap:wrap;gap:8px;align-items:center;
+    padding:8px 10px;box-shadow:0 2px 6px rgba(0,0,0,.4);
+  }
+  #toolbar h1{font-size:14px;margin:0 8px 0 0;font-weight:700;white-space:nowrap;}
+  #toolbar button{
+    background:#2c5cc5;color:#fff;border:0;border-radius:6px;
+    padding:8px 12px;font-size:13px;font-weight:600;cursor:pointer;
+  }
+  #toolbar button.sec{background:#3a4661;}
+  #toolbar button:active{transform:translateY(1px);}
+  .tracebar{display:flex;gap:6px;align-items:center;flex-wrap:wrap;font-size:12px;}
+  .traceBtn{border:1px solid #6b7ba6;border-radius:6px;padding:6px 8px;cursor:pointer;background:#1d2a4d;color:#fff;display:flex;gap:5px;align-items:center;}
+  .traceBtn.active{background:#e9c94a;color:#12203f;border-color:#e9c94a;font-weight:700;}
+  .traceBtn .sym{font-weight:700;}
+  .hint{font-size:11px;color:#c7d0e6;max-width:420px;line-height:1.3;}
+
+  /* ---------- La hoja ---------- */
+  .page-wrap{display:flex;justify-content:center;padding:16px;}
+  .sheet{
+    background:#fff;width:210mm;min-height:297mm;padding:5mm 6mm 5mm 3mm;
+    box-shadow:0 4px 18px rgba(0,0,0,.5);position:relative;
+    font-size:8.2px;line-height:1.25;color:var(--ink);
+    display:flex;gap:2mm;
+  }
+  .sidestrip{flex:0 0 7mm;display:flex;align-items:center;justify-content:center;}
+  .vtitle{writing-mode:vertical-rl;transform:rotate(180deg);font-weight:700;font-size:12px;letter-spacing:1px;white-space:nowrap;}
+  .content{flex:1 1 auto;min-width:0;}
+
+  /* Inputs de datos */
+  input.f, .f{
+    border:0;border-bottom:1px solid #9aa4c0;background:transparent;
+    font-size:8.2px;color:var(--data);font-family:Arial;padding:0 2px 1px;
+    min-width:10px;outline:none;
+  }
+  input.f:focus{border-bottom-color:var(--ink);background:#fbf7d9;}
+  .fill{flex:1 1 auto;}
+  textarea.f{border:0;background:transparent;resize:none;width:100%;color:var(--data);font-size:8.2px;line-height:1.3;font-family:Arial;outline:none;}
+  textarea.f:focus{background:#fbf7d9;}
+
+  /* Checkboxes al estilo del formulario */
+  label.ck{display:inline-flex;align-items:center;gap:3px;cursor:pointer;white-space:nowrap;}
+  input[type=checkbox]{
+    appearance:none;-webkit-appearance:none;margin:0;
+    width:9px;height:9px;border:1px solid var(--ink);border-radius:1px;
+    background:#fff;position:relative;flex:0 0 auto;cursor:pointer;
+  }
+  input[type=checkbox]:checked{background:var(--ink);}
+  input[type=checkbox]:checked::after{
+    content:"";position:absolute;left:2px;top:0px;width:3px;height:6px;
+    border:solid #fff;border-width:0 1.6px 1.6px 0;transform:rotate(45deg);
+  }
+
+  /* Estructura de recuadros */
+  .box{border:1px solid var(--line);}
+  .row{display:flex;}
+  .bt{border-top:1px solid var(--line);}
+  .bb{border-bottom:1px solid var(--line);}
+  .bl{border-left:1px solid var(--line);}
+  .br{border-right:1px solid var(--line);}
+  .pad{padding:2px 3px;}
+  .hd{font-weight:700;text-decoration:underline;}
+  .lbl{font-weight:700;}
+  .u{border-bottom:1px solid #9aa4c0;flex:1 1 auto;min-height:9px;display:inline-block;}
+
+  /* Encabezado */
+  .head{display:flex;gap:6px;align-items:flex-end;justify-content:space-between;margin-bottom:3px;}
+  .headL{flex:1 1 auto;}
+  .headline{display:flex;align-items:flex-end;gap:4px;margin-bottom:2px;}
+  .headline .lbl{flex:0 0 auto;}
+  .fecha{display:flex;gap:2px;align-items:flex-end;font-weight:700;justify-content:flex-end;margin-bottom:2px;}
+  .fecha input{width:26px;text-align:center;}
+  .ingresa{display:flex;gap:10px;}
+  .ingcol{display:flex;flex-direction:column;gap:1px;}
+  .ingcol .lbl{margin-bottom:1px;}
+
+  /* Bloque de secciones con columnas */
+  .grid5{display:grid;grid-template-columns:1.05fr 1.15fr 1.15fr 1.35fr 1.5fr;}
+  .col{padding:2px 4px;display:flex;flex-direction:column;gap:1px;}
+  .col .hd{margin:2px 0 1px;}
+  .miniu{display:inline-flex;align-items:center;gap:2px;}
+  .miniu input.f{min-width:16px;}
+
+  /* Tabla DROGA / HORA */
+  .section-title{font-weight:700;padding:1px 3px;}
+  table.grid{border-collapse:collapse;width:100%;table-layout:fixed;}
+  table.grid td,table.grid th{border:1px solid var(--line);padding:0;height:14px;}
+  table.grid .name{width:120px;}
+  table.grid .name input{width:100%;border:0;background:transparent;font-size:8px;color:var(--data);padding:0 3px;outline:none;}
+  table.grid td.cellinput{padding:0;}
+  table.grid td.cellinput input{width:100%;border:0;background:transparent;text-align:center;font-size:8px;color:var(--data);outline:none;padding:0 2px;height:13px;}
+  table.grid td.cellinput input:focus,table.grid .name input:focus{background:#fbf7d9;}
+
+  /* Grilla de signos vitales */
+  .vitals{display:flex;}
+  .legend{width:96px;flex:0 0 96px;border-right:1px solid var(--line);font-size:7.4px;}
+  .legend .hd{padding:1px 3px;}
+  .legend .lg{display:flex;justify-content:space-between;padding:0 3px;line-height:1.35;}
+  .legend .lg .sym{font-weight:700;}
+  .legend .grp{border-top:1px solid var(--line);margin-top:1px;padding-top:1px;}
+  .chart{flex:1 1 auto;}
+  .chartgrid{position:relative;}
+  .cellgrid{border-collapse:collapse;width:100%;table-layout:fixed;}
+  .cellgrid td{border:1px solid #c3cbe4;height:var(--cell);padding:0;text-align:center;position:relative;}
+  .cellgrid td.scale{width:22px;border:1px solid var(--line);border-left:0;font-weight:700;font-size:7.2px;background:#f3f5fb;color:var(--ink);}
+  .cellgrid td.plot{cursor:pointer;}
+  .cellgrid td.plot:hover{background:#fff7cf;}
+  .cellgrid td.major{border-left:1.5px solid #8893c4;}
+  .mk{font-size:9px;font-weight:700;line-height:1;pointer-events:none;white-space:nowrap;}
+  .mk.mk-sm{font-size:6px;}
+
+  /* filas inferiores: columnas anchas de tiempo */
+  .trow{display:grid;grid-template-columns:120px repeat(6,1fr);border-left:1px solid var(--line);border-right:1px solid var(--line);border-bottom:1px solid var(--line);}
+  .trow .tlbl{border-right:1px solid var(--line);font-weight:700;padding:1px 3px;display:flex;align-items:center;font-size:7.6px;}
+  .trow .tc{border-right:1px solid var(--line);min-height:14px;min-width:0;}
+  .trow .tc:last-child{border-right:0;}
+  .tc input{width:100%;height:100%;border:0;background:transparent;text-align:center;font-size:8px;color:var(--data);outline:none;padding:0 2px;min-width:0;}
+  .tc input:focus{background:#fbf7d9;}
+  .trow.tall .tc{min-height:30px;}
+
+  .hidrobox{display:grid;grid-template-columns:120px repeat(6,1fr);
+    border-left:1px solid var(--line);border-right:1px solid var(--line);border-bottom:1px solid var(--line);}
+  .hidrolab{grid-column:1;grid-row:1 / span 6;border-right:1px solid var(--line);display:flex;align-items:center;justify-content:flex-start;padding-left:3px;}
+  .hidrobox .tc{border-right:1px solid var(--line);border-top:1px solid #9aa4c0;min-width:0;}
+  .vlabel{font-weight:700;font-size:8px;}
+
+  /* observaciones + firma */
+  .obs{display:flex;gap:6px;align-items:flex-start;}
+  .firma{width:150px;flex:0 0 150px;text-align:center;border-top:1px solid var(--line);padding-top:1px;font-size:7.4px;margin-top:14px;}
+
+  /* Sección obstétrica */
+  .obst{display:grid;grid-template-columns:1.2fr 1.2fr .9fr;}
+  .obst .col{gap:2px;}
+  .yn{display:inline-flex;gap:8px;}
+
+  @media(max-width:1100px){
+    .page-wrap{padding:6px;}
+    .sheet{transform-origin:top center;}
+  }
+
+  /* ================= IMPRESIÓN ================= */
+  @page{size:A4 portrait;margin:6mm;}
+  @media print{
+    html,body{background:#fff;}
+    #toolbar,.hint,.noprint{display:none !important;}
+    .page-wrap{padding:0;display:block;}
+    .sheet{box-shadow:none;width:auto;min-height:auto;padding:0;margin:0;transform:none !important;}
+    input.f:focus,textarea.f:focus,.trow .tc input:focus,table.grid td.cellinput input:focus{background:transparent;}
+    .cellgrid td.plot:hover{background:transparent;}
+    input.f,textarea.f{border-bottom-color:#9aa4c0;}
+  }
+</style>
+</head>
+<body>
+
+<div id="toolbar">
+  <h1>Ficha de Anestesia</h1>
+  <button onclick="window.print()">🖨️ Imprimir / PDF</button>
+  <button class="sec" onclick="if(confirm('¿Vaciar todos los campos de la ficha?'))location.reload()">Nueva ficha</button>
+  <div class="tracebar" id="tracebar"></div>
+  <span class="hint">En la grilla de signos vitales (40–220): elegí un valor (TAS, TAD…), un evento (Inicio/Fin) o una posición (DD, DV…) y tocá la grilla para marcarlo (tocá de nuevo para borrar). Al imprimir sale idéntico al papel (elegí “Guardar como PDF” para exportar).</span>
+</div>
+
+<div class="page-wrap">
+<div class="sheet" id="sheet">
+  <div class="sidestrip"><div class="vtitle">FICHA DE ANESTESIA N° ________________</div></div>
+  <div class="content">
+
+    <!-- ENCABEZADO -->
+    <div class="fecha">Fecha <input class="f" placeholder="dd"> / <input class="f" placeholder="mm"> / <input class="f" placeholder="aa"></div>
+    <div class="head">
+      <div class="headL">
+        <div class="headline"><span class="lbl">NOMBRE:</span><span class="u"><input class="f fill" style="width:96%"></span></div>
+        <div class="headline"><span class="lbl">CIRUGÍA:</span><span class="u"><input class="f fill" style="width:96%"></span></div>
+        <div class="headline"><span class="lbl">ANESTESIÓLOGO:</span><span class="u"><input class="f fill" style="width:90%"></span></div>
+        <div class="headline"><span class="lbl">CIRUJANOS:</span><span class="u"><input class="f fill" style="width:94%"></span></div>
+        <div class="headline">
+          <span class="lbl">HORA DE INGRESO:</span><input class="f" style="width:50px">
+          <span class="lbl">EDAD:</span><input class="f" style="width:34px">
+          <span class="lbl">SEXO:</span><input class="f" style="width:34px">
+          <span class="lbl">O.SOCIAL:</span><input class="f" style="width:70px">
+        </div>
+      </div>
+      <div class="ingresa">
+        <div class="ingcol">
+          <span class="lbl">INGRESA DE:</span>
+          <label class="ck"><input type="checkbox"> AMBULATORIO</label>
+          <label class="ck"><input type="checkbox"> HABITACIÓN</label>
+          <label class="ck"><input type="checkbox"> GUARDIA</label>
+          <label class="ck"><input type="checkbox"> UTI</label>
+        </div>
+        <div class="ingcol">
+          <span class="lbl">INGRESA DE:</span>
+          <label class="ck"><input type="checkbox"> PROGRAMADA</label>
+          <label class="ck"><input type="checkbox"> NO PROGRAMADA</label>
+          <label class="ck"><input type="checkbox"> URGENCIA</label>
+          <label class="ck"><input type="checkbox"> EMERGENCIA</label>
+        </div>
+      </div>
+    </div>
+
+    <!-- BLOQUE DE SECCIONES -->
+    <div class="box grid5">
+      <!-- Col 1 -->
+      <div class="col br">
+        <span class="hd">CONTROL</span>
+        <label class="ck"><input type="checkbox"> EQUIPO ANEST.</label>
+        <label class="ck"><input type="checkbox"> RESPIRADOR</label>
+        <span class="hd">MONITOREO</span>
+        <label class="ck"><input type="checkbox"> ECG</label>
+        <label class="ck"><input type="checkbox"> OXIMETRO</label>
+        <label class="ck"><input type="checkbox"> CAPNOGRAFO</label>
+        <label class="ck"><input type="checkbox"> TA NO INV.</label>
+        <label class="ck"><input type="checkbox"> TA INV.</label>
+        <label class="ck"><input type="checkbox"> P.V.C.</label>
+        <label class="ck"><input type="checkbox"> PULSO</label>
+      </div>
+      <!-- Col 2 -->
+      <div class="col br">
+        <label class="ck"><input type="checkbox"> MONITORES</label>
+        <label class="ck"><input type="checkbox"> ALARMAS</label>
+        <label class="ck"><input type="checkbox"> TUBO E.T.</label>
+        <label class="ck"><input type="checkbox"> RELAJ. N. MUSC.</label>
+        <label class="ck"><input type="checkbox"> TERMÓMETRO</label>
+        <label class="ck"><input type="checkbox"> S. VESICAL</label>
+        <label class="ck"><input type="checkbox"> S. NASO GAST.</label>
+        <label class="ck"><input type="checkbox"> PROTEC. OCULAR</label>
+        <label class="ck"><input type="checkbox"> PROTEC. DECÚBITOS</label>
+        <label class="ck"><input type="checkbox"> COB. TÉRMICA</label>
+        <label class="ck"><input type="checkbox"> FREC. RESP.</label>
+      </div>
+      <!-- Col 3 -->
+      <div class="col br">
+        <span class="hd">TÉCNICA ANESTÉSICA</span>
+        <label class="ck"><input type="checkbox"> INHALATORIA</label>
+        <label class="ck"><input type="checkbox"> ENDOVENOSA</label>
+        <label class="ck"><input type="checkbox"> SEDACIÓN</label>
+        <label class="ck"><input type="checkbox"> REGIONAL</label>
+        <label class="ck"><input type="checkbox"> MONITOREO</label>
+        <span class="hd">A.R.M.</span>
+        <div class="miniu"><label class="ck"><input type="checkbox"> V.T.</label><input class="f" style="width:34px"></div>
+        <div class="miniu"><label class="ck"><input type="checkbox"> F.R.</label><input class="f" style="width:34px"></div>
+        <div class="miniu"><label class="ck"><input type="checkbox"> P. PICO</label><input class="f" style="width:24px"></div>
+        <div class="miniu"><label class="ck"><input type="checkbox"> P.E.E.P.</label><input class="f" style="width:24px"></div>
+      </div>
+      <!-- Col 4 -->
+      <div class="col br">
+        <span class="hd">VIAS</span>
+        <div class="miniu"><label class="ck"><input type="checkbox"> A:</label><input class="f" style="width:44px"></div>
+        <div class="miniu"><label class="ck"><input type="checkbox"> B:</label><input class="f" style="width:44px"></div>
+        <span class="hd">ANESTESIS REGIONAL</span>
+        <label class="ck"><input type="checkbox"> INTRATECAL</label>
+        <div class="miniu">AGUJA N°<input class="f" style="width:40px"></div>
+        <div class="miniu">DROGAS<input class="f fill" style="width:56px"></div>
+        <div class="miniu">DOSIS<input class="f fill" style="width:60px"></div>
+        <div class="miniu">CATETER N°<input class="f" style="width:34px"></div>
+        <div class="miniu">OBSERV.<input class="f fill" style="width:52px"></div>
+      </div>
+      <!-- Col 5 -->
+      <div class="col">
+        <div style="display:flex;gap:6px;">
+          <div style="display:flex;flex-direction:column;gap:1px;flex:1;">
+            <label class="ck"><input type="checkbox"> SUBCLAVIA</label>
+            <label class="ck"><input type="checkbox"> YUGULAR</label>
+            <label class="ck"><input type="checkbox"> CANALIZ.</label>
+            <label class="ck"><input type="checkbox"> PERIDURAL S.</label>
+            <label class="ck"><input type="checkbox"> PERI. C/CATETER</label>
+            <label class="ck"><input type="checkbox"> BIER</label>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:1px;flex:1;">
+            <span class="hd">ARTERIAL</span>
+            <div class="miniu"><label class="ck"><input type="checkbox"> CÁNULA N°</label><input class="f" style="width:20px"></div>
+            <label class="ck"><input type="checkbox"> RADIAL</label>
+            <label class="ck"><input type="checkbox"> PLEXUAL</label>
+            <label class="ck"><input type="checkbox"> TRONCULAR</label>
+            <label class="ck"><input type="checkbox"> PARAVERTEBRAL</label>
+          </div>
+        </div>
+        <div class="miniu">TIPO<input class="f fill"></div>
+        <div class="miniu">PUNCIÓN<input class="f fill"></div>
+      </div>
+    </div>
+
+    <!-- VÍA AÉREA / VENTILACIÓN / OXÍGENO -->
+    <div class="box bb grid5" style="border-top:0;">
+      <div class="col br">
+        <span class="hd">VÍA AÉREA</span>
+        <label class="ck"><input type="checkbox"> AIRE AMB.</label>
+        <label class="ck"><input type="checkbox"> CÁNULA NASAL</label>
+        <label class="ck"><input type="checkbox"> MÁSCARA FACIAL</label>
+      </div>
+      <div class="col br">
+        <label class="ck"><input type="checkbox"> PREOX. 3 MIN.</label>
+        <div class="miniu"><label class="ck"><input type="checkbox"> MASC. LARINGEA N°</label><input class="f" style="width:18px"></div>
+        <label class="ck"><input type="checkbox"> INT. NASO T.</label>
+        <label class="ck"><input type="checkbox"> INT. ORO T.</label>
+      </div>
+      <div class="col br">
+        <div class="miniu"><label class="ck"><input type="checkbox"> TUBO N°</label><input class="f" style="width:22px"></div>
+        <div class="miniu"><label class="ck"><input type="checkbox"> TRAQUEOFLEX N°</label><input class="f" style="width:18px"></div>
+        <label class="ck"><input type="checkbox"> C/MANGUITO</label>
+        <label class="ck"><input type="checkbox"> S/MANGUITO</label>
+      </div>
+      <div class="col br">
+        <span class="hd">VENTILACIÓN</span>
+        <label class="ck"><input type="checkbox"> ESPONTÁNEA</label>
+        <label class="ck"><input type="checkbox"> ASISTIDA</label>
+        <label class="ck"><input type="checkbox"> MANUAL</label>
+      </div>
+      <div class="col">
+        <div style="display:flex;gap:6px;">
+          <div style="display:flex;flex-direction:column;gap:1px;flex:1;">
+            <label class="ck"><input type="checkbox"> MECÁNICA</label>
+            <label class="ck"><input type="checkbox"> CIRC. ABIERTA</label>
+            <label class="ck"><input type="checkbox"> REINHALACIÓN</label>
+            <label class="ck"><input type="checkbox"> C/CANISTER</label>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:1px;flex:1;">
+            <span class="hd">OXÍGENO</span>
+            <div class="miniu"><label class="ck"><input type="checkbox"> FiO2</label><input class="f" style="width:22px">%</div>
+            <div class="miniu"><label class="ck"><input type="checkbox"> FLUJO</label><input class="f" style="width:26px"></div>
+            <div class="miniu"><label class="ck"><input type="checkbox"> N2O</label><input class="f" style="width:22px">%</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- DROGA / HORA -->
+    <div class="box bb" style="border-top:0;">
+      <div class="section-title bb">DROGA / HORA</div>
+      <table class="grid" id="drugTable"></table>
+    </div>
+
+    <!-- GRILLA DE SIGNOS VITALES -->
+    <div class="box bb" style="border-top:0;">
+      <div class="vitals">
+        <div class="legend">
+          <div class="hd">REFERENCIAS</div>
+          <div class="lg"><span>TAS</span><span class="sym">V</span></div>
+          <div class="lg"><span>TAD</span><span class="sym">Λ</span></div>
+          <div class="lg"><span>FC</span><span class="sym">●</span></div>
+          <div class="lg"><span>P.V.C.</span><span class="sym">▲</span></div>
+          <div class="lg"><span>MEDIA</span><span class="sym">X</span></div>
+          <div class="grp">
+            <div class="lg"><span>INICIO ANEST.</span><span class="sym">X</span></div>
+            <div class="lg"><span>INICIO OPERAC.</span><span class="sym">⊙</span></div>
+            <div class="lg"><span>FIN ANESTESIA</span><span class="sym">⊗</span></div>
+          </div>
+          <div class="grp" style="font-size:7px;line-height:1.4;">
+            <div class="lg"><span>DD:</span><span>DEC DORSAL</span></div>
+            <div class="lg"><span>DV:</span><span>DEC VENTRAL</span></div>
+            <div class="lg"><span>DLD:</span><span>DEC LAT DER</span></div>
+            <div class="lg"><span>DLI:</span><span>DEC LAT IZQ</span></div>
+            <div class="lg"><span>L:</span><span>LITOTOMÍA</span></div>
+            <div class="lg"><span>T:</span><span>TRENDELEMBURG</span></div>
+            <div class="lg"><span>F:</span><span>FOULER</span></div>
+          </div>
+        </div>
+        <div class="chart">
+          <table class="cellgrid" id="vitalGrid"></table>
+        </div>
+      </div>
+    </div>
+
+    <!-- FILAS INFERIORES ALINEADAS AL TIEMPO -->
+    <div class="trow" id="rowPos"><div class="tlbl">POSICIÓN DEL PACIENTE</div></div>
+    <div class="trow" id="rowOxi"><div class="tlbl">OXIMETRÍA DEL PULSO %</div></div>
+    <div class="trow tall" id="rowCap"><div class="tlbl">CAPNOGRAFÍA mmHg</div></div>
+    <div id="hidro"></div>
+    <div class="trow" id="rowDiu"><div class="tlbl">DIURESIS</div></div>
+    <div class="trow" id="rowPer"><div class="tlbl">PERDIDA SANGUÍNEA</div></div>
+
+    <div class="box bt bb" style="border-top:0;padding:2px 3px;display:flex;gap:4px;">
+      <span class="lbl">ATB:</span><input class="f fill" style="width:96%">
+    </div>
+
+    <!-- OBSERVACIONES -->
+    <div class="box bb" style="border-top:0;padding:2px 3px;">
+      <div class="obs">
+        <div style="flex:1;">
+          <span class="lbl">OBSERVACIONES:</span>
+          <textarea class="f" rows="3"></textarea>
+        </div>
+        <div class="firma">FIRMA Y N° DE MATRICULA</div>
+      </div>
+    </div>
+
+    <!-- SECCIÓN OBSTÉTRICA -->
+    <div class="box bb obst" style="border-top:0;">
+      <div class="col br">
+        <span class="hd">PARTOANALGESIA</span>
+        <div class="miniu">INGRESA CON<input class="f" style="width:30px">CM DILATACIÓN Y</div>
+        <div class="miniu">EN<input class="f" style="width:26px">PLANO. BOLSA ROTA/INTEGRA</div>
+        <div class="miniu">Hora rotura:<input class="f" style="width:34px">LÍQUIDO:<input class="f" style="width:40px"></div>
+        <div class="miniu">Hora de ingreso:<input class="f" style="width:34px">goteo de Oxitocina
+          <label class="ck"><input type="checkbox">SI</label><label class="ck"><input type="checkbox">NO</label>
+        </div>
+        <div class="miniu">GESTA<input class="f" style="width:24px">PARIDAD<input class="f" style="width:24px">CESAREA<input class="f" style="width:24px"></div>
+        <div class="miniu" style="align-items:flex-start;">OBSERVACIONES:<input class="f fill"></div>
+      </div>
+      <div class="col br">
+        <span class="hd">PARTO VAGINAL/CESAREA</span>
+        <div class="miniu">FORCEPS ALTO<input class="f fill"></div>
+        <div class="miniu">FORCEPS BAJO<input class="f fill"></div>
+        <div class="miniu">VACUUM<input class="f fill"></div>
+        <div class="miniu">RECIÉN NACIDO<input class="f" style="width:40px">SEXO<input class="f" style="width:34px"></div>
+        <div class="miniu">HORA<input class="f" style="width:40px">APGAR<input class="f" style="width:44px"></div>
+        <div class="miniu">PEDIATRÍA<input class="f fill"></div>
+        <div class="miniu">ALUMBRAMIENTO<input class="f" style="width:40px">HORA<input class="f" style="width:40px"></div>
+      </div>
+      <div class="col">
+        <div class="miniu">EPISIOTOMÍA <span class="yn"><label class="ck"><input type="checkbox">SI</label><label class="ck"><input type="checkbox">NO</label></span></div>
+        <div class="miniu">DESGARRO <span class="yn"><label class="ck"><input type="checkbox">SI</label><label class="ck"><input type="checkbox">NO</label></span></div>
+        <div class="firma" style="margin-top:40px;">FIRMA Y N° DE MATRICULA</div>
+      </div>
+    </div>
+
+  </div><!-- /content -->
+</div><!-- /sheet -->
+</div><!-- /page-wrap -->
+
+<script>
+const COLS = 30;              // celdas finas del gráfico de signos vitales
+const WIDE = 6;               // columnas anchas de tiempo (DROGA/HORA y filas inferiores)
+const FINE_PER_WIDE = COLS / WIDE;   // celdas finas por columna ancha (para alinear)
+const DRUG_ROWS = 13;         // filas de la tabla de drogas
+
+/* ---------- Tabla DROGA / HORA (columnas anchas + renglones) ---------- */
+(function(){
+  const t = document.getElementById('drugTable');
+  for(let r=0;r<DRUG_ROWS;r++){
+    const tr = document.createElement('tr');
+    const name = document.createElement('td');
+    name.className='name';
+    name.innerHTML = '<input placeholder="'+(r===0?'Droga':'')+'">';
+    tr.appendChild(name);
+    for(let c=0;c<WIDE;c++){
+      const td=document.createElement('td');
+      td.className='cellinput';
+      td.innerHTML='<input>';
+      tr.appendChild(td);
+    }
+    t.appendChild(tr);
+  }
+})();
+
+/* ---------- Grilla de signos vitales (40–220) ----------
+   Todo se marca DENTRO de la grilla: valores, eventos y posiciones. */
+const TRACES = [
+  {id:'TAS',  label:'TAS',  sym:'V', color:'#c0392b', grp:'Signos vitales'},
+  {id:'TAD',  label:'TAD',  sym:'Λ', color:'#c0392b', grp:'Signos vitales'},
+  {id:'FC',   label:'FC',   sym:'●', color:'#1f6f2e', grp:'Signos vitales'},
+  {id:'PVC',  label:'PVC',  sym:'▲', color:'#8e44ad', grp:'Signos vitales'},
+  {id:'MEDIA',label:'MEDIA',sym:'X', color:'#1a3a8a', grp:'Signos vitales'},
+  {id:'IniAnest',label:'Inicio Anest.', sym:'X', color:'#b8860b', grp:'Eventos'},
+  {id:'IniOper', label:'Inicio Operac.',sym:'⊙', color:'#b8860b', grp:'Eventos'},
+  {id:'FinAnest',label:'Fin Anestesia', sym:'⊗', color:'#b8860b', grp:'Eventos'},
+  {id:'DD', label:'DD', sym:'DD', color:'#0b7a6f', grp:'Posición'},
+  {id:'DV', label:'DV', sym:'DV', color:'#0b7a6f', grp:'Posición'},
+  {id:'DLD',label:'DLD',sym:'DLD',color:'#0b7a6f', grp:'Posición'},
+  {id:'DLI',label:'DLI',sym:'DLI',color:'#0b7a6f', grp:'Posición'},
+  {id:'L',  label:'L',  sym:'L',  color:'#0b7a6f', grp:'Posición'},
+  {id:'T',  label:'T',  sym:'T',  color:'#0b7a6f', grp:'Posición'},
+  {id:'F',  label:'F',  sym:'F',  color:'#0b7a6f', grp:'Posición'},
+];
+let activeTrace = TRACES[0];
+
+(function(){
+  const bar = document.getElementById('tracebar');
+  let lastGrp=null;
+  const btns=[];
+  TRACES.forEach(tr=>{
+    if(tr.grp!==lastGrp){
+      const lab=document.createElement('span');
+      lab.style.cssText='font-size:10px;color:#c7d0e6;margin-left:6px;';
+      lab.textContent=tr.grp+':';
+      bar.appendChild(lab);lastGrp=tr.grp;
+    }
+    const b=document.createElement('div');
+    b.className='traceBtn'+(tr===activeTrace?' active':'');
+    b.innerHTML='<span class="sym" style="color:'+tr.color+'">'+tr.sym+'</span>'+(tr.sym===tr.label?'':tr.label);
+    b.onclick=()=>{activeTrace=tr;btns.forEach(x=>x.classList.remove('active'));b.classList.add('active');};
+    btns.push(b);bar.appendChild(b);
+  });
+})();
+
+(function(){
+  const g=document.getElementById('vitalGrid');
+  const values=[];
+  for(let v=220;v>=40;v-=10) values.push(v);
+  values.forEach(v=>{
+    const tr=document.createElement('tr');
+    const sc=document.createElement('td');
+    sc.className='scale';sc.textContent=v;
+    tr.appendChild(sc);
+    for(let c=0;c<COLS;c++){
+      const td=document.createElement('td');
+      td.className='plot'+((c>0 && c%FINE_PER_WIDE===0)?' major':'');
+      td.dataset.v=v;td.dataset.c=c;
+      td.onclick=()=>toggleMark(td);
+      tr.appendChild(td);
+    }
+    g.appendChild(tr);
+  });
+})();
+
+function toggleMark(td){
+  let existing=[...td.querySelectorAll('.mk')].find(m=>m.dataset.t===activeTrace.id);
+  if(existing){existing.remove();return;}
+  const m=document.createElement('span');
+  m.className='mk'+(activeTrace.sym.length>1?' mk-sm':'');
+  m.dataset.t=activeTrace.id;
+  m.style.color=activeTrace.color;
+  m.textContent=activeTrace.sym;
+  td.appendChild(m);
+}
+
+/* ---------- Filas inferiores: columnas anchas de tiempo ---------- */
+function fillWide(el){
+  el.style.gridTemplateColumns='120px repeat('+WIDE+',1fr)';
+  for(let c=0;c<WIDE;c++){
+    const d=document.createElement('div');
+    d.className='tc';
+    d.innerHTML='<input>';
+    el.appendChild(d);
+  }
+}
+['rowPos','rowOxi','rowCap','rowDiu','rowPer'].forEach(id=>fillWide(document.getElementById(id)));
+
+/* HIDRATACIÓN (columnas anchas × varios renglones; etiqueta a la izquierda) */
+(function(){
+  const HROWS=6;
+  const wrap=document.getElementById('hidro');
+  const box=document.createElement('div');
+  box.className='hidrobox';
+  box.style.gridTemplateColumns='120px repeat('+WIDE+',1fr)';
+  box.style.gridTemplateRows='repeat('+HROWS+',13px)';
+  const lab=document.createElement('div');
+  lab.className='hidrolab';
+  lab.style.gridRow='1 / span '+HROWS;
+  lab.innerHTML='<span class="vlabel">HIDRATACIÓN</span>';
+  box.appendChild(lab);
+  for(let i=0;i<WIDE*HROWS;i++){
+    const d=document.createElement('div');
+    d.className='tc';
+    d.innerHTML='<input>';
+    box.appendChild(d);
+  }
+  wrap.appendChild(box);
+})();
+
+/* ---------- PWA: service worker solo cuando se sirve por http/https ----------
+   (En archivo local o en iOS por file:// no se registra; el formulario igual
+   funciona. El modo offline/instalable requiere abrir la app desde una URL.) */
+if('serviceWorker' in navigator && location.protocol.startsWith('http')){
+  try{
+    const swCode = "self.addEventListener('install',e=>self.skipWaiting());self.addEventListener('activate',e=>self.clients.claim());self.addEventListener('fetch',e=>{});";
+    const blob = new Blob([swCode],{type:'text/javascript'});
+    navigator.serviceWorker.register(URL.createObjectURL(blob)).catch(()=>{});
+  }catch(e){}
+}
+</script>
+</body>
+</html>
